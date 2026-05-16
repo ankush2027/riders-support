@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Allow all read/write to trip-scoped documents
+    // No auth required — access is controlled by knowing the trip code
+    match /trips/{tripCode}/{document=**} {
+      allow read, write: if true;
+    }
+
+    // Block all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,36 +1,202 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🏍 RideAlert
 
-## Getting Started
+> **Emergency convoy coordination PWA for group road trips in low-network areas.**
 
-First, run the development server:
+A fast, mobile-first Progressive Web App for 15+ riders traveling together on bikes or scooters in hill/ghat areas. One-tap emergency alerts sent to all convoy members in real-time.
+
+---
+
+## Features
+
+- 🛑 **5 Emergency Alert Buttons** — STOP, HELP, FUEL, WAIT, TEA STOP
+- 📡 **Real-time Alerts** — Firebase Firestore realtime sync
+- 🔔 **Push Notifications** — FCM with lock-screen support
+- 🔁 **Repeat Burst** — Emergency alerts repeat every 8s until acknowledged
+- ✅ **Acknowledge System** — Any rider can confirm they received the alert
+- 📶 **Offline Indicator** — ONLINE / OFFLINE / WEAK status
+- 📲 **Installable PWA** — "Add to Home Screen" on iOS and Android
+- 🌙 **Dark Mode** — Neon emergency color design
+
+---
+
+## Quick Start (Deployment)
+
+### Step 1 — Create Firebase Project
+
+1. Go to [Firebase Console](https://console.firebase.google.com/)
+2. Create a new project (e.g., `ridealert`)
+3. **Enable Firestore Database** → Start in production mode
+4. **Enable Cloud Messaging** (no additional setup needed)
+
+### Step 2 — Get Firebase Config
+
+1. Firebase Console → Project Settings → Your apps → Add app (Web)
+2. Copy the config object values
+
+### Step 3 — Get VAPID Key (for push notifications)
+
+1. Firebase Console → Project Settings → Cloud Messaging → Web Push certificates
+2. Click "Generate key pair"
+3. Copy the VAPID key
+
+### Step 4 — Get Admin Service Account
+
+1. Firebase Console → Project Settings → Service accounts
+2. Click "Generate new private key" → Download JSON
+3. Open the JSON file, copy its contents as a single line
+
+### Step 5 — Set Environment Variables
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
+# Fill in all values in .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Source |
+|---|---|
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase Console → Project Settings → Your apps |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Same |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Same |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Same |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Same |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | Same |
+| `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | Cloud Messaging → Web Push certificates |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Service accounts → Generate new private key |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Step 6 — Deploy Firestore Rules
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install -g firebase-tools
+firebase login
+firebase init firestore  # Select existing project
+firebase deploy --only firestore:rules
+```
 
-## Learn More
+### Step 7 — Deploy to Vercel
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+# Install Vercel CLI (optional)
+npm i -g vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# Or push to GitHub and connect on vercel.com
+vercel --prod
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+In Vercel dashboard → Project → Settings → Environment Variables — add all the same variables from `.env.local`.
 
-## Deploy on Vercel
+### Step 8 — Update firebase-messaging-sw.js
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+After deployment, you must update `public/firebase-messaging-sw.js` with your actual Firebase config values (the service worker can't read env vars at runtime):
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```js
+firebase.initializeApp({
+  apiKey: "YOUR_ACTUAL_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID",
+});
+```
+
+---
+
+## Local Development
+
+```bash
+npm install
+cp .env.example .env.local
+# Fill .env.local with your Firebase values
+
+npm run dev
+# Visit http://localhost:3000
+```
+
+> **Note:** Push notifications require HTTPS. For local testing use:
+> ```bash
+> npx next dev --experimental-https
+> ```
+
+---
+
+## How It Works
+
+### Trip Code System
+- **Lead rider** opens app → Creates trip → Gets a code like `MANALI-421`
+- **Other riders** open app → Join trip → Enter the same code
+- All riders are now in the same "room" in Firestore
+
+### Alert Flow
+1. Rider presses a button (hold for STOP/HELP to prevent accidents)
+2. Alert written to `trips/{code}/alerts`
+3. Server sends FCM push to all registered devices
+4. Emergency alerts (STOP/HELP) get 3 repeat notifications at 8s intervals
+5. Any rider taps ACKNOWLEDGE → repeats stop, alert marked done
+
+### iOS Setup
+1. Open Safari on iPhone → navigate to your deployed URL
+2. Tap Share button → "Add to Home Screen"
+3. Open from Home Screen → tap "Enable Notifications" when prompted
+4. **Push notifications only work when installed as PWA on iOS 16.4+**
+
+### Android Setup
+1. Open Chrome → navigate to your deployed URL
+2. Tap "Add to Home Screen" (or 3-dot menu → Install app)
+3. Tap "Enable Notifications" on the dashboard banner
+
+---
+
+## Tech Stack
+
+| | |
+|---|---|
+| **Frontend** | Next.js 14 (App Router) |
+| **Styling** | Vanilla CSS (custom properties) |
+| **Realtime DB** | Firebase Firestore |
+| **Push Notifications** | Firebase Cloud Messaging v1 |
+| **Service Worker** | Serwist + firebase-messaging-sw.js |
+| **Hosting** | Vercel (free tier) |
+| **Backend API** | Next.js API Routes + Firebase Admin SDK |
+
+---
+
+## Firestore Schema
+
+```
+/trips/{tripCode}/
+  /metadata/info
+    created: timestamp
+    organizer: string
+    tripCode: string
+    
+  /members/{deviceId}
+    nickname: string
+    bikeLabel: string
+    fcmToken: string
+    lastSeen: timestamp
+    
+  /alerts/{alertId}
+    type: "STOP" | "HELP" | "FUEL" | "WAIT" | "TEA_STOP"
+    senderNickname: string
+    senderDeviceId: string
+    timestamp: timestamp
+    acknowledged: boolean
+    acknowledgedBy: string | null
+    acknowledgedAt: timestamp | null
+```
+
+---
+
+## iOS Notification Limitations
+
+> Push notifications on iOS require:
+> - iOS 16.4 or later
+> - PWA installed via "Add to Home Screen"
+> - User explicitly allows notifications in Safari prompt
+> - Vibration API is NOT available on iOS (Android only)
+
+---
+
+## License
+
+MIT — Build something awesome and ride safe! 🏍
